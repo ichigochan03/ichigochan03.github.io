@@ -1,0 +1,39 @@
+name: Deploy to AWS (ichigochannel.com)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # for keyless AWS login (OIDC)
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Skipped until the AWS stacks exist and the repository variables are set.
+    if: ${{ vars.AWS_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Upload site files to S3
+        run: |
+          aws s3 sync . "s3://${{ vars.S3_BUCKET }}" --delete \
+            --exclude ".git/*" --exclude ".github/*" --exclude "infra/*" \
+            --exclude "README.md" --exclude "CLAUDE.md" --exclude ".gitignore"
+
+      - name: Refresh the CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/*"
