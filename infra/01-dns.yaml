@@ -1,0 +1,106 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  ichigochannel.com - Step 1: Route 53 hosted zone (Google Workspace mail records
+  copied from Squarespace) and a monthly billing alert. Deploy in us-east-1.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: ichigochannel.com
+  AlertEmail:
+    Type: String
+    Description: Email address that receives the billing alert.
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+  MonthlyBudgetUSD:
+    Type: Number
+    Default: 5
+    MinValue: 1
+
+Resources:
+  HostedZone:
+    Type: AWS::Route53::HostedZone
+    Properties:
+      Name: !Ref DomainName
+      HostedZoneConfig:
+        Comment: !Sub "${DomainName} (managed by CloudFormation)"
+
+  # ---- Google Workspace mail (copied from the current Squarespace DNS) ----
+  MailMX:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZone
+      Name: !Ref DomainName
+      Type: MX
+      TTL: "3600"
+      ResourceRecords:
+        - "1 smtp.google.com."
+
+  MailSPF:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZone
+      Name: !Ref DomainName
+      Type: TXT
+      TTL: "3600"
+      ResourceRecords:
+        - '"v=spf1 include:_spf.google.com ~all"'
+
+  MailDKIM:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZone
+      Name: !Sub "google._domainkey.${DomainName}"
+      Type: TXT
+      TTL: "3600"
+      ResourceRecords:
+        # Split into <=255-char strings, as DNS requires.
+        - '"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArwhcsjAnviDifiwQM7xnEH7V1pDZbiyG82wILpmG9nRPsA1arDqdtJpWMtRa2bb24g9un/tV6gGKE2u66KHrZZAQVvodY+sewUKw81UA73ie0j2TQ9yPqPZmYYaaC193tlkoY7OANO0aBYh08IRckqfExOSBy4Kno+24T/0xU9QxMuEqXoM6dF9dFGnc" "8j90sf44L7kDAvqHZfdfUChRv+0SVf0irW2FD2Z9QJzW75gjUS/kL/0Q8mjAmz04HNAc5QWSwNaT2FagZdk5IFUm0eDlQRdH9PIl4jnejLCywW2mphyr0Ora2ukppohkvnovFb5Iur7ejtAoy1+llwViKwIDAQAB"'
+
+  # New: a monitoring-only DMARC policy (does not change delivery).
+  MailDMARC:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZone
+      Name: !Sub "_dmarc.${DomainName}"
+      Type: TXT
+      TTL: "3600"
+      ResourceRecords:
+        - '"v=DMARC1; p=none"'
+
+  # ---- Billing alert ----
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUSD
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+Outputs:
+  NameServers:
+    Description: Set these 4 name servers at Squarespace (after DNSSEC is off).
+    Value: !Join [" ", !GetAtt HostedZone.NameServers]
+  HostedZoneId:
+    Value: !Ref HostedZone
+    Export:
+      Name: !Sub "${AWS::StackName}-HostedZoneId"
