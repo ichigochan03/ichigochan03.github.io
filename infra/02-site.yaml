@@ -15,6 +15,14 @@ Parameters:
   GitHubRepo:
     Type: String
     Default: ichigochan03/ichigochan03.github.io
+  GitHubOwnerId:
+    Type: String
+    Default: "276986624"
+    Description: Numeric id of the GitHub account (used in the OIDC subject).
+  GitHubRepoId:
+    Type: String
+    Default: "1448228623"
+    Description: Numeric id of the GitHub repository (used in the OIDC subject).
   GitHubBranch:
     Type: String
     Default: main
@@ -257,7 +265,14 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubRepo}:ref:refs/heads/${GitHubBranch}"
+                # GitHub's subject now carries immutable ids
+                # (repo:owner@ownerId/name@repoId:...); the name-only form is kept too.
+                token.actions.githubusercontent.com:sub:
+                  - !Sub
+                    - "repo:${Owner}@${GitHubOwnerId}/${Name}@${GitHubRepoId}:ref:refs/heads/${GitHubBranch}"
+                    - Owner: !Select [0, !Split ["/", !Ref GitHubRepo]]
+                      Name: !Select [1, !Split ["/", !Ref GitHubRepo]]
+                  - !Sub "repo:${GitHubRepo}:ref:refs/heads/${GitHubBranch}"
       Policies:
         - PolicyName: deploy-site
           PolicyDocument:
