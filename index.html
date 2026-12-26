@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>いちごちゃんねるのアプリ</title>
 <link rel="stylesheet" href="outcue/style.css">
+<style>
+  .videos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 12px; margin: 16px 0 8px; }
+  @media (min-width: 560px) { .videos { grid-template-columns: repeat(3, 1fr); } }
+  .video { color: inherit; text-decoration: none; display: block; }
+  .video img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--card); display: block; }
+  .video-title { font-size: 0.88rem; line-height: 1.45; margin: 6px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .video-date { color: var(--sub); font-size: 0.78rem; margin: 2px 0 0; }
+  .video:hover .video-title { color: var(--accent); }
+</style>
 </head>
 <body>
 <main>
@@ -30,6 +39,10 @@
     </div>
   </header>
 
+  <h2>最新の動画</h2>
+  <div class="videos" id="videos" hidden></div>
+  <p class="lead"><a href="https://www.youtube.com/@ichigochannel">YouTube でもっと見る</a></p>
+
   <h2>リンク</h2>
   <ul>
     <li>YouTube：<a href="https://www.youtube.com/@ichigochannel">いちごちゃんねる</a></li>
@@ -38,5 +51,34 @@
 
   <footer>© 2026 いちごちゃんねる</footer>
 </main>
+<script>
+// Latest videos, refreshed hourly into /data/videos.json by a Lambda function.
+fetch('/data/videos.json', { cache: 'no-cache' })
+  .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+  .then(function (data) {
+    var box = document.getElementById('videos');
+    (data.videos || []).forEach(function (v) {
+      var a = document.createElement('a');
+      a.className = 'video';
+      a.href = v.url;
+      a.rel = 'noopener';
+      var img = document.createElement('img');
+      img.src = v.thumbnail;
+      img.alt = '';
+      img.loading = 'lazy';
+      var title = document.createElement('p');
+      title.className = 'video-title';
+      title.textContent = v.title;
+      var date = document.createElement('p');
+      date.className = 'video-date';
+      var d = new Date(v.published);
+      date.textContent = isNaN(d) ? '' : d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+      a.append(img, title, date);
+      box.append(a);
+    });
+    if (box.children.length) box.hidden = false;
+  })
+  .catch(function () { /* keep just the "YouTube でもっと見る" link */ });
+</script>
 </body>
 </html>
