@@ -30,7 +30,8 @@ jobs:
         run: |
           aws s3 sync . "s3://${{ vars.S3_BUCKET }}" --delete \
             --exclude ".git/*" --exclude ".github/*" --exclude "infra/*" \
-            --exclude "README.md" --exclude "CLAUDE.md" --exclude ".gitignore"
+            --exclude "README.md" --exclude "CLAUDE.md" --exclude ".gitignore" \
+            --exclude "data/*"
 
       - name: Refresh the CloudFront cache
         run: |

@@ -1,0 +1,166 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  ichigochannel.com - Step 3: a Lambda function that reads the channel's public
+  YouTube feed every hour and writes the latest long-form videos to
+  data/videos.json in the site bucket. Deploy in us-east-1.
+
+Parameters:
+  ChannelId:
+    Type: String
+    AllowedPattern: "^UC[A-Za-z0-9_-]{22}$"
+    Description: YouTube channel id (starts with UC).
+  SiteStackName:
+    Type: String
+    Default: ichigochannel-site
+    Description: Name of the Step 2 stack; the bucket is <name>-<account id>.
+  VideoCount:
+    Type: Number
+    Default: 6
+    MinValue: 1
+    MaxValue: 15
+  Schedule:
+    Type: String
+    Default: rate(1 hour)
+
+Resources:
+  FunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/ichigochannel-youtube-feed
+      RetentionInDays: 30
+
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-videos-json
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "arn:aws:s3:::${SiteStackName}-${AWS::AccountId}/data/videos.json"
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt FunctionLogs.Arn
+
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: ichigochannel-youtube-feed
+      Description: Writes the latest YouTube videos to data/videos.json
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 60
+      Role: !GetAtt FunctionRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref FunctionLogs
+      Environment:
+        Variables:
+          CHANNEL_ID: !Ref ChannelId
+          BUCKET: !Sub "${SiteStackName}-${AWS::AccountId}"
+          COUNT: !Ref VideoCount
+      Code:
+        ZipFile: |
+          import json, os, datetime, urllib.request, urllib.error
+          import xml.etree.ElementTree as ET
+          import boto3
+
+          NS = {"a": "http://www.w3.org/2005/Atom",
+                "yt": "http://www.youtube.com/xml/schemas/2015"}
+          UA = {"User-Agent": "Mozilla/5.0 (compatible; ichigochannel-site)"}
+
+          def fetch(url):
+              req = urllib.request.Request(url, headers=UA)
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  return r.read()
+
+          def parse(xml):
+              out = []
+              for e in ET.fromstring(xml).findall("a:entry", NS):
+                  vid = e.findtext("yt:videoId", namespaces=NS)
+                  if not vid:
+                      continue
+                  out.append({
+                      "id": vid,
+                      "title": e.findtext("a:title", namespaces=NS) or "",
+                      "published": e.findtext("a:published", namespaces=NS) or "",
+                      "url": "https://www.youtube.com/watch?v=" + vid,
+                      "thumbnail": "https://i.ytimg.com/vi/%s/hqdefault.jpg" % vid,
+                  })
+              return out
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          def is_short(vid):
+              # /shorts/<id> answers 200 for a Short and redirects otherwise.
+              req = urllib.request.Request("https://www.youtube.com/shorts/" + vid,
+                                           headers=UA, method="HEAD")
+              try:
+                  return urllib.request.build_opener(NoRedirect).open(req, timeout=10).status == 200
+              except (urllib.error.URLError, OSError):
+                  return False
+
+          def latest_videos(channel):
+              # UULF... is the channel's uploads playlist without Shorts.
+              try:
+                  vids = parse(fetch("https://www.youtube.com/feeds/videos.xml?playlist_id=UULF" + channel[2:]))
+                  if vids:
+                      return vids, "long-form playlist"
+              except Exception as ex:
+                  print("long-form feed failed:", ex)
+              vids = parse(fetch("https://www.youtube.com/feeds/videos.xml?channel_id=" + channel))
+              return [v for v in vids if not is_short(v["id"])], "channel feed, Shorts filtered"
+
+          def handler(event, context):
+              channel = os.environ["CHANNEL_ID"]
+              vids, source = latest_videos(channel)
+              vids = vids[: int(os.environ.get("COUNT", "6"))]
+              if not vids:
+                  raise RuntimeError("no videos found; keeping the previous file")
+              body = json.dumps({
+                  "updated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                  "channel": "https://www.youtube.com/channel/" + channel,
+                  "videos": vids,
+              }, ensure_ascii=False)
+              boto3.client("s3").put_object(
+                  Bucket=os.environ["BUCKET"], Key="data/videos.json",
+                  Body=body.encode("utf-8"),
+                  ContentType="application/json; charset=utf-8",
+                  CacheControl="public, max-age=900")
+              print("wrote %d videos from %s" % (len(vids), source))
+              return {"count": len(vids), "source": source}
+
+  HourlyRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Refresh data/videos.json for ichigochannel.com
+      ScheduleExpression: !Ref Schedule
+      State: ENABLED
+      Targets:
+        - Id: youtube-feed
+          Arn: !GetAtt Function.Arn
+
+  RulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt HourlyRule.Arn
+
+Outputs:
+  FunctionName:
+    Value: !Ref Function
+  VideosUrl:
+    Value: https://ichigochannel.com/data/videos.json

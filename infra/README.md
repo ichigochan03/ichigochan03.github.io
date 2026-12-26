@@ -4,7 +4,8 @@
 
 - `01-dns.yaml`：Route 53 の DNS（Google Workspace のメール設定を含む）と請求アラート
 - `02-site.yaml`：証明書、S3、CloudFront、DNS レコード、GitHub から AWS へ鍵なしでつなぐ設定（OIDC）
-- `../.github/workflows/deploy-aws.yml`：main に push したら S3 に反映し、キャッシュを消す
+- `03-youtube.yaml`：YouTube の最新動画（ショートを除く6本）を1時間ごとに `data/videos.json` に書き出す Lambda
+- `../.github/workflows/deploy-aws.yml`：main に push したら S3 に反映し、キャッシュを消す（`data/` は Lambda が書くので消さない）
 
 コマンドはすべて **AWS CloudShell（バージニア北部 = us-east-1）** で実行します。
 
@@ -84,6 +85,29 @@ GitHub のリポジトリ → Settings → Secrets and variables → Actions →
 - `https://ichigochannel.com/app-ads.txt` が表示されるか
 - 外部のアドレスから `@ichigochannel.com` 宛てにメールを送って届くか、こちらからも送れるか
 - すべて OK なら、App Store Connect・Google Play・AdMob に登録している URL を新しいドメインに変える
+
+## 7. YouTube の最新動画を表示する
+
+YouTube の公開フィード（API キー不要）を Lambda が1時間ごとに読み、
+トップページの「最新の動画」に通常動画の最新6本を表示します。
+
+```bash
+CH=$(curl -s https://www.youtube.com/@ichigochannel | grep -o 'channel_id=UC[A-Za-z0-9_-]\{22\}' | head -1 | cut -d= -f2); echo "CH=$CH"
+```
+
+`CH=UC...` と表示されたら：
+
+```bash
+curl -fsS -o 03-youtube.yaml https://raw.githubusercontent.com/ichigochan03/ichigochan03.github.io/main/infra/03-youtube.yaml && aws cloudformation deploy --region us-east-1 --stack-name ichigochannel-youtube --template-file 03-youtube.yaml --capabilities CAPABILITY_IAM --parameter-overrides ChannelId=$CH
+```
+
+すぐに1回動かして確認する：
+
+```bash
+aws lambda invoke --region us-east-1 --function-name ichigochannel-youtube-feed --no-cli-pager out.json && cat out.json
+```
+
+`{"count": 6, ...}` と出れば成功です。`https://ichigochannel.com/data/videos.json` に動画の一覧が入ります。
 
 ## 費用の目安
 
