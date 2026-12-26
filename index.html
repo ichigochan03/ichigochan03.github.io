@@ -4,59 +4,262 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>いちごちゃんねるのアプリ</title>
-<link rel="stylesheet" href="outcue/style.css">
+<meta name="description" content="YouTube「いちごちゃんねる」が作っている iPhone アプリ。台本を見ながら撮影できる OutCue と、フリックで切り替える日本語キーボード FlickBar。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="いちごちゃんねるのアプリ">
+<meta property="og:description" content="YouTube「いちごちゃんねる」が作っている iPhone アプリ。">
+<meta property="og:url" content="https://ichigochannel.com/">
+<meta property="og:image" content="https://ichigochannel.com/outcue/icon.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:site" content="@ichigochan_nel">
+<link rel="canonical" href="https://ichigochannel.com/">
+<link rel="icon" href="/outcue/icon.png">
 <style>
-  .videos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 12px; margin: 16px 0 8px; }
-  @media (min-width: 560px) { .videos { grid-template-columns: repeat(3, 1fr); } }
-  .video { color: inherit; text-decoration: none; display: block; }
-  .video img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--card); display: block; }
-  .video-title { font-size: 0.88rem; line-height: 1.45; margin: 6px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .video-date { color: var(--sub); font-size: 0.78rem; margin: 2px 0 0; }
-  .video:hover .video-title { color: var(--accent); }
+  :root {
+    --bg: #ffffff;
+    --bg-alt: #f5f5f7;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --sub: #6e6e73;
+    --line: #d2d2d7;
+    --accent: #e5304b;
+    --accent-text: #ffffff;
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --bg-alt: #101012;
+      --card: #1c1c1e;
+      --text: #f5f5f7;
+      --sub: #a1a1a6;
+      --line: #38383a;
+      --accent: #ff5a6e;
+      --accent-text: #ffffff;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    line-height: 1.7;
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+
+  /* Top bar */
+  .bar {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  }
+  .bar .wrap { display: flex; align-items: center; justify-content: space-between; height: 48px; }
+  .brand { color: var(--text); font-weight: 600; font-size: 0.95rem; letter-spacing: 0.02em; }
+  .brand span { color: var(--accent); }
+  .bar nav { display: flex; gap: 20px; font-size: 0.85rem; }
+  .bar nav a { color: var(--text); opacity: 0.8; }
+  .bar nav a:hover { opacity: 1; text-decoration: none; }
+
+  /* Hero */
+  .hero { text-align: center; padding-top: 72px; padding-bottom: 56px; }
+  .hero h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.15; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+  .hero p { color: var(--sub); font-size: clamp(1rem, 2.4vw, 1.3rem); margin: 16px auto 0; max-width: 34em; }
+
+  /* Sections */
+  section { padding: 64px 0; }
+  section.alt { background: var(--bg-alt); }
+  .section-title { font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.2; margin: 0 0 8px; text-align: center; font-weight: 700; }
+  .section-lead { color: var(--sub); text-align: center; margin: 0 0 40px; }
+
+  /* App cards */
+  .apps { display: grid; gap: 24px; }
+  @media (min-width: 760px) { .apps { grid-template-columns: 1fr 1fr; } }
+  .app {
+    background: var(--card); border-radius: 28px; padding: 40px 32px 36px;
+    box-shadow: var(--shadow); text-align: center; display: flex; flex-direction: column; align-items: center;
+  }
+  .app-icon { width: 112px; height: 112px; border-radius: 25px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); }
+  .app h3 { font-size: 1.9rem; margin: 20px 0 0; line-height: 1.2; }
+  .app .tagline { font-size: 1.1rem; margin: 8px 0 0; font-weight: 600; }
+  .app ul { list-style: none; padding: 0; margin: 20px 0 28px; color: var(--sub); font-size: 0.95rem; }
+  .app li { margin: 4px 0; }
+  .app .actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: center; }
+  .app .actions img { display: block; height: 44px; }
+  .badge {
+    display: inline-block; font-size: 0.8rem; font-weight: 600; color: var(--sub);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
+  }
+  .more::after { content: " ›"; }
+
+  /* Videos */
+  .videos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 14px; }
+  @media (min-width: 760px) { .videos { grid-template-columns: repeat(3, 1fr); gap: 28px 20px; } }
+  .video { color: inherit; display: block; }
+  .video:hover { text-decoration: none; }
+  .video img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: var(--line); display: block; transition: transform 0.2s; }
+  .video:hover img { transform: scale(1.02); }
+  .video-title { font-size: 0.92rem; line-height: 1.45; margin: 8px 0 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .video-date { color: var(--sub); font-size: 0.8rem; margin: 2px 0 0; }
+  .center { text-align: center; margin: 36px 0 0; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 1rem; font-weight: 600; border-radius: 999px; padding: 14px 26px; min-width: 220px;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); opacity: 0.92; }
+  .btn svg { width: 22px; height: 22px; flex: none; }
+  .btn-youtube { background: #ff0000; color: #fff; }
+  .btn-x { background: var(--text); color: var(--bg); }
+  .btn-accent { background: var(--accent); color: var(--accent-text); }
+  .btn-ghost { border: 1px solid var(--line); color: var(--text); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+
+  /* Contact */
+  .contact { max-width: 640px; margin: 0 auto; text-align: center; }
+  .contact .note { color: var(--sub); font-size: 0.88rem; margin: 24px 0 0; }
+
+  footer { color: var(--sub); font-size: 0.8rem; text-align: center; padding: 40px 0 48px; border-top: 1px solid var(--line); }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: center; margin-bottom: 12px; }
+  footer a { color: var(--sub); }
+
+  @media (max-width: 520px) {
+    .bar nav { gap: 14px; }
+    .hero { padding-top: 52px; padding-bottom: 40px; }
+    section { padding: 52px 0; }
+    .app { padding: 32px 22px 30px; }
+    .btn { width: 100%; }
+  }
 </style>
 </head>
 <body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="/"><span>●</span> いちごちゃんねる</a>
+    <nav>
+      <a href="#apps">アプリ</a>
+      <a href="#videos">動画</a>
+      <a href="#contact">お問い合わせ</a>
+    </nav>
+  </div>
+</header>
+
 <main>
-  <h1>いちごちゃんねるのアプリ</h1>
-  <p class="lead">YouTube「いちごちゃんねる」が作っている iPhone アプリです。</p>
+  <div class="hero wrap">
+    <h1>いちごちゃんねるの<br>アプリ</h1>
+    <p>YouTube「いちごちゃんねる」が作っている iPhone アプリです。</p>
+  </div>
 
-  <h2>アプリ</h2>
-  <header>
-    <img src="outcue/icon.png" alt="">
-    <div>
-      <h3 style="margin:0"><a href="outcue/">OutCue</a></h3>
-      <p class="lead">台本を見ながら、そのまま撮影できるプロンプター＆録画アプリ</p>
-      <p class="lead"><a href="outcue/en/" lang="en">OutCue (English)</a></p>
-      <p class="store"><a href="https://apps.apple.com/jp/app/outcue/id6831830960"><img src="outcue/badge-ja-jp.svg" alt="App Store からダウンロード" height="40"></a></p>
+  <section class="alt" id="apps">
+    <div class="wrap">
+      <div class="apps">
+        <article class="app">
+          <img class="app-icon" src="outcue/icon.png" alt="OutCue のアイコン">
+          <h3>OutCue</h3>
+          <p class="tagline">台本を見ながら、そのまま撮影。</p>
+          <ul>
+            <li>プロンプターを見ながら録画できる</li>
+            <li>話す声に合わせて台本を送る</li>
+            <li>音量ボタンで録画の開始・停止</li>
+          </ul>
+          <div class="actions">
+            <a href="https://apps.apple.com/jp/app/outcue/id6831830960"><img src="outcue/badge-ja-jp.svg" alt="App Store からダウンロード"></a>
+            <a class="more" href="outcue/">詳しく見る</a>
+          </div>
+        </article>
+
+        <article class="app">
+          <img class="app-icon" src="flickbar/icon.png" alt="FlickBar のアイコン">
+          <h3>FlickBar</h3>
+          <p class="tagline">上のバーをフリックして切り替える。</p>
+          <ul>
+            <li>かな・英字・テンキー・絵文字をバーで切り替え</li>
+            <li>横にスワイプして片手で使える</li>
+            <li>配列や色を着せかえできる</li>
+          </ul>
+          <div class="actions">
+            <span class="badge">準備中</span>
+            <a class="more" href="flickbar/">詳しく見る</a>
+          </div>
+        </article>
+      </div>
     </div>
-  </header>
+  </section>
 
-  <header>
-    <img src="flickbar/icon.png" alt="">
-    <div>
-      <h3 style="margin:0"><a href="flickbar/">FlickBar</a></h3>
-      <p class="lead">上のバーをフリックして切り替える、iPhone 用の日本語キーボード（準備中）</p>
+  <section id="videos">
+    <div class="wrap">
+      <h2 class="section-title">最新の動画</h2>
+      <p class="section-lead">YouTube「いちごちゃんねる」の新しい動画です。</p>
+      <div class="videos" id="video-list" hidden></div>
+      <div class="center">
+        <a class="btn btn-youtube" href="https://www.youtube.com/@ichigochannel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="4.5" fill="#fff"/><path d="M10 8.8v6.4l5.6-3.2z" fill="#ff0000"/></svg>
+          YouTube でチャンネルを見る
+        </a>
+      </div>
     </div>
-  </header>
+  </section>
 
-  <h2>最新の動画</h2>
-  <div class="videos" id="videos" hidden></div>
-  <p class="lead"><a href="https://www.youtube.com/@ichigochannel">YouTube でもっと見る</a></p>
+  <section class="alt" id="sns">
+    <div class="wrap">
+      <h2 class="section-title">フォローする</h2>
+      <p class="section-lead">新しい動画やアプリのお知らせを発信しています。</p>
+      <div class="btn-row">
+        <a class="btn btn-youtube" href="https://www.youtube.com/@ichigochannel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="4.5" fill="#fff"/><path d="M10 8.8v6.4l5.6-3.2z" fill="#ff0000"/></svg>
+          YouTube
+        </a>
+        <a class="btn btn-x" href="https://x.com/ichigochan_nel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5h4.6l4.1 5.6 4.9-5.6h2.2l-6.1 7 6.8 9.5h-4.6l-4.4-6.1-5.4 6.1H3.9l6.6-7.6z" fill="currentColor"/></svg>
+          @ichigochan_nel
+        </a>
+      </div>
+    </div>
+  </section>
 
-  <h2>リンク</h2>
-  <ul>
-    <li>YouTube：<a href="https://www.youtube.com/@ichigochannel">いちごちゃんねる</a></li>
-    <li>X：<a href="https://x.com/ichigochan_nel">@ichigochan_nel</a></li>
-  </ul>
-
-  <footer>© 2026 いちごちゃんねる</footer>
+  <section id="contact">
+    <div class="wrap contact">
+      <h2 class="section-title">お仕事・お問い合わせ</h2>
+      <p class="section-lead">お仕事のご依頼やご相談は、こちらからご連絡ください。</p>
+      <div class="btn-row">
+        <a class="btn btn-accent" href="mailto:CONTACT_EMAIL">メールで連絡する</a>
+        <a class="btn btn-ghost" href="https://x.com/ichigochan_nel">X の DM で連絡する</a>
+      </div>
+      <p class="note">アプリの不具合やご要望は、<a href="outcue/#contact">OutCue</a>・<a href="flickbar/#contact">FlickBar</a> それぞれのページからお寄せください。</p>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <nav>
+      <a href="outcue/">OutCue</a>
+      <a href="outcue/privacy.html">OutCue プライバシーポリシー</a>
+      <a href="flickbar/">FlickBar</a>
+      <a href="flickbar/privacy.html">FlickBar プライバシーポリシー</a>
+      <a href="outcue/en/" lang="en">English</a>
+    </nav>
+    © 2026 いちごちゃんねる
+  </div>
+</footer>
+
 <script>
 // Latest videos, refreshed hourly into /data/videos.json by a Lambda function.
 fetch('/data/videos.json', { cache: 'no-cache' })
   .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
   .then(function (data) {
-    var box = document.getElementById('videos');
+    var box = document.getElementById('video-list');
     (data.videos || []).forEach(function (v) {
       var a = document.createElement('a');
       a.className = 'video';
@@ -78,7 +281,7 @@ fetch('/data/videos.json', { cache: 'no-cache' })
     });
     if (box.children.length) box.hidden = false;
   })
-  .catch(function () { /* keep just the "YouTube でもっと見る" link */ });
+  .catch(function () { /* keep just the channel button */ });
 </script>
 </body>
 </html>
